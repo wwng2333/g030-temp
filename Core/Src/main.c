@@ -96,9 +96,11 @@ int main(void)
   MX_ADC1_Init();
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
-  Display_SetBrightness(50U); /* 0..100%, both displays */
+  /* GPIO 就绪后再启动扫描。先设置亮度，让第一帧也使用指定的占空比。
+   * TIM3 独立刷新六位数码管，等待传感器期间仍可显示六个横杠。 */
+  Display_SetBrightness(50U); /* 两组共用，范围 0～100 */
   Display_Init();
-  HAL_Delay(150); /* AHT30 power-up settling time */
+  HAL_Delay(150); /* 等待 AHT30 上电稳定，首次通信前留出 150 ms */
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -108,20 +110,25 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    /* 用本轮起点计时，测量和 I²C 通信耗时都算在 500 ms 内。 */
     uint32_t started = HAL_GetTick();
     int16_t temperature10;
     uint16_t humidity10;
+    /* 只在读取成功后使用输出值。两个变量的单位分别为 0.1 °C 和 0.1 %RH。
+     * 在 Keil 中可在 Display_Write 调用处观察这两个局部变量。 */
     if (AHT30_Read(&hi2c1, &temperature10, &humidity10) == HAL_OK)
     {
       Display_Write(temperature10, humidity10);
     }
     else
     {
+      /* 本轮无有效数据，显示横杠，下一轮重新读取。 */
       Display_Error();
     }
+    /* 无符号减法可跨越 HAL 毫秒计数器回绕。若本轮已超时则直接开始下一轮。 */
     while ((uint32_t)(HAL_GetTick() - started) < 500U)
     {
-      /* Keep the core awake for SWD reconnects. TIM3 scans the display. */
+      /* 实板移除 WFI 后可重复下载，等待时保持内核运行。 */
     }
   }
   /* USER CODE END 3 */

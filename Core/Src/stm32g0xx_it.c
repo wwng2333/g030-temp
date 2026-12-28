@@ -126,6 +126,7 @@ void PendSV_Handler(void)
 void SysTick_Handler(void)
 {
   /* USER CODE BEGIN SysTick_IRQn 0 */
+  /* SysTick 维护 HAL 毫秒时基，供采样周期、延时和 I²C 超时判断使用。 */
 
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
@@ -143,6 +144,8 @@ void SysTick_Handler(void)
 /******************************************************************************/
 
 /* USER CODE BEGIN 1 */
+/* TIM3 更新和通道 1 比较共用此入口。显示驱动负责判别并清除标志。
+ * 中断内只处理扫描，阻塞式传感器读写放在主循环。 */
 void TIM3_IRQHandler(void)
 {
   Display_TimerIRQ();
